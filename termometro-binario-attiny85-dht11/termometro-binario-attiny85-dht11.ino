@@ -1,24 +1,24 @@
+
+// My full article https://fritzenlab.net/2024/06/07/attiny85-thermometer-binary-display/
 #include <DHT.h>
 #include <DHT_U.h>
 
-// Example testing sketch for various DHT humidity/temperature sensors
-// Written by ladyada, public domain
-
-// REQUIRES the following Arduino libraries:
+/*// REQUIRES the following Arduino libraries:
 // - DHT Sensor Library: https://github.com/adafruit/DHT-sensor-library
 // - Adafruit Unified Sensor Lib: https://github.com/adafruit/Adafruit_Sensor
-
 #include "DHT.h"
-
-
 #define DHTPIN 1     // Digital pin connected to the DHT sensor
 // Feather HUZZAH ESP8266 note: use pins 3, 4, 5, 12, 13 or 14 --
 // Pin 15 can work but DHT must be disconnected during program upload.
-
 // Uncomment whatever type you're using!
 #define DHTTYPE DHT11   // DHT 11
 //#define DHTTYPE DHT22   // DHT 22  (AM2302), AM2321
-//#define DHTTYPE DHT21   // DHT 21 (AM2301)
+//#define DHTTYPE DHT21   // DHT 21 (AM2301)*/
+
+#define LM35 A2 // pin PB4, A2
+#define PB1 1
+#define PB2 2
+#define PB3 3
 
 int bitsresultados[6];
 int passagem= 0;
@@ -30,12 +30,19 @@ boolean enterFunction = true;
 unsigned long time2;
 unsigned long previousTime2;
 boolean enterFunction2 = true;
+unsigned long time3;
+unsigned long previousTime3;
+boolean enterFunction3 = true;
+bool startup = true;
+bool startup3 = true;
+bool _primed = false;  // becomes true after the first reading seeds the buffer
 //-----------------------
 
 int digitoaentrar = 1;
 float h;
 float t;
 float f;
+float smoothlm35;
 
 // Connect pin 1 (on the left) of the sensor to +5V
 // NOTE: If using a board with 3.3V logic like an Arduino Due connect pin 1
@@ -49,10 +56,44 @@ float f;
 // Note that older versions of this library took an optional third parameter to
 // tweak the timings for faster processors.  This parameter is no longer needed
 // as the current DHT reading algorithm adjusts itself to work on faster procs.
-DHT dht(DHTPIN, DHTTYPE);
+//DHT dht(DHTPIN, DHTTYPE);
+
+class MovingAverage {
+  private:
+    int _numReadings;
+    uint32_t *_readings;     
+    int _readIndex = 0;
+    uint32_t _total = 0;   
+  public:
+    MovingAverage(int size) {
+      _numReadings = size;
+      _readings = new uint32_t[_numReadings];
+      for (int i = 0; i < _numReadings; i++) _readings[i] = 0.0;
+    }
+    ~MovingAverage() {  // free memory
+      delete[] _readings;
+    }
+    uint32_t update(uint32_t newValue) {
+      if (!_primed) {
+        // Seed every slot with the first reading, so the average starts at that
+        // value instead of at value / _numReadings
+        for (int i = 0; i < _numReadings; i++) _readings[i] = newValue;
+        _total = newValue * (uint32_t)_numReadings;
+        _primed = true;
+      }
+      _total -= _readings[_readIndex];
+      _readings[_readIndex] = newValue;
+      _total += newValue;
+      _readIndex++;
+      if (_readIndex >= _numReadings) _readIndex = 0;
+      return _total / _numReadings; 
+    }
+};
+MovingAverage avglm35(20);
 
 void setup() {
-  dht.begin();
+  //dht.begin();
+  //delay(5000); // used for DHT11 only
   //Serial.begin(9600);
 }
 
@@ -60,6 +101,7 @@ void loop() {
 
   time1 = micros();
   time2 = micros();
+  time3 = micros();
   if (enterFunction == true) {
     previousTime = time1;
     passagem++;
@@ -69,61 +111,61 @@ void loop() {
     
     if (digitoaentrar == 1 && passagem == 1) {
       if (bitsresultados[5] == 1) {
-        pinMode(2, OUTPUT);
-        pinMode(3, OUTPUT);
-        pinMode(4, INPUT);
-        digitalWrite(2, HIGH);
-        digitalWrite(3, LOW);
+        pinMode(PB1, OUTPUT);
+        pinMode(PB2, OUTPUT);
+        pinMode(PB3, INPUT);
+        digitalWrite(PB1, HIGH);
+        digitalWrite(PB2, LOW);
       }
       digitoaentrar = 2;
     }
     if (digitoaentrar == 2 && passagem == 2) {
       if (bitsresultados[4] == 1) {
-        pinMode(2, OUTPUT);
-        pinMode(3, OUTPUT);
-        pinMode(4, INPUT);
-        digitalWrite(2, LOW);
-        digitalWrite(3, HIGH);
+        pinMode(PB1, OUTPUT);
+        pinMode(PB2, OUTPUT);
+        pinMode(PB3, INPUT);
+        digitalWrite(PB1, LOW);
+        digitalWrite(PB2, HIGH);
       }
       digitoaentrar = 3;
     }
     if (digitoaentrar == 3 && passagem == 3) {
       if (bitsresultados[3] == 1) {
-        pinMode(2, INPUT);
-        pinMode(3, OUTPUT);
-        pinMode(4, OUTPUT);
-        digitalWrite(3, HIGH);
-        digitalWrite(4, LOW);
+        pinMode(PB1, INPUT);
+        pinMode(PB2, OUTPUT);
+        pinMode(PB3, OUTPUT);
+        digitalWrite(PB2, HIGH);
+        digitalWrite(PB3, LOW);
       }
       digitoaentrar = 4;
     }
     if (digitoaentrar == 4 && passagem == 4) {
       if (bitsresultados[2] == 1) {
-        pinMode(2, INPUT);
-        pinMode(3, OUTPUT);
-        pinMode(4, OUTPUT);
-        digitalWrite(3, LOW);
-        digitalWrite(4, HIGH);
+        pinMode(PB1, INPUT);
+        pinMode(PB2, OUTPUT);
+        pinMode(PB3, OUTPUT);
+        digitalWrite(PB2, LOW);
+        digitalWrite(PB3, HIGH);
       }
       digitoaentrar = 5;
     }
     if (digitoaentrar == 5 && passagem == 5) {
       if (bitsresultados[1] == 1) {
-        pinMode(2, OUTPUT);
-        pinMode(3, INPUT);
-        pinMode(4, OUTPUT);
-        digitalWrite(2, HIGH);
-        digitalWrite(4, LOW);
+        pinMode(PB1, OUTPUT);
+        pinMode(PB2, INPUT);
+        pinMode(PB3, OUTPUT);
+        digitalWrite(PB1, HIGH);
+        digitalWrite(PB3, LOW);
       }
       digitoaentrar = 6;
     }
     if (digitoaentrar == 6 && passagem == 6) {
       if (bitsresultados[0] == 1) {
-        pinMode(2, OUTPUT);
-        pinMode(3, INPUT);
-        pinMode(4, OUTPUT);
-        digitalWrite(2, LOW);
-        digitalWrite(4, HIGH);
+        pinMode(PB1, OUTPUT);
+        pinMode(PB2, INPUT);
+        pinMode(PB3, OUTPUT);
+        digitalWrite(PB1, LOW);
+        digitalWrite(PB3, HIGH);
       }
       digitoaentrar= 1;
       passagem= 0;
@@ -141,17 +183,14 @@ void loop() {
     //h = dht.readHumidity();
     // Read temperature as Celsius (the default)
     
-    t = dht.readTemperature();
+    //t = dht.readTemperature(); // for DHT11
     // Read temperature as Fahrenheit (isFahrenheit = true)
-    //f = dht.readTemperature(true);
+    //f = dht.readTemperature(true);    
 
     for (int i = 0; i < 6; i++) {
-
-
-      bitsresultados[i] = bitRead(int(round(t)), i); //This is where the magic happens, I get the "t" value (temperature),
+      bitsresultados[i] = bitRead(int(round(smoothlm35)), i); //This is where the magic happens, I get the "t" value (temperature),
       // round it, convert it to integer and extract every bit of its binary equivalent. The bits are then used to enter
-      // each charlieplexed LED bit value
-      
+      // each charlieplexed LED bit value      
     }
    /* // Check if any reads failed and exit early (to try again).
     if (isnan(h) || isnan(t) || isnan(f)) {
@@ -166,26 +205,36 @@ void loop() {
     
 
   }
+  if(enterFunction3 == true){
+    previousTime3 = time3;
 
+    t = analogRead(LM35) * (5.0 / 1023.0) * 100.0;
+    smoothlm35 = avglm35.update((uint32_t)(t*10.0+0.5))/10.0;
+
+  }
 
   // The DELAY time is adjusted in the constant below >>
   if (time1 - previousTime < 990) { // 1 million microsencods= 1 second delay
-    /* I have actually used 0.999990 seconds, in a trial to compensate the time that
-       this IF function takes to be executed. this is really a point that
-       need improvement in my code */
+    
     enterFunction = false;
   }
   else {
     enterFunction = true;
   }
-  if (time2 - previousTime2 < 4999990) { // 1 million microsencods= 1 second delay
-    /* I have actually used 0.999990 seconds, in a trial to compensate the time that
-       this IF function takes to be executed. this is really a point that
-       need improvement in my code */
-    enterFunction2 = false;
+  if ((time2 - previousTime2 > 29999990) || startup == true) { // 1 million microsencods= 1 second delay
+    
+    enterFunction2 = true;
+    startup = false;
   }
   else {
-    enterFunction2 = true;
+    enterFunction2 = false;
   }
-
+  if ((time3 - previousTime3 > 4999990) || startup3 == true) { // 1 million microsencods= 1 second delay
+    
+    enterFunction3 = true;
+    startup3 = false;
+  }
+  else {
+    enterFunction3 = false;
+  }
 }

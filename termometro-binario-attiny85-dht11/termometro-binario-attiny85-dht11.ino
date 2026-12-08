@@ -39,6 +39,8 @@ bool startup3 = true;
 bool _primed = false;  // becomes true after the first reading seeds the buffer
 bool showTemperature = false;
 bool clearOutput = true;
+unsigned long fiveSecondsLED = 0;
+unsigned long msLED = 0;
 //-----------------------
 
 int digitoaentrar = 1;
@@ -187,6 +189,23 @@ void loop() {
     pinMode(PB2, INPUT);
     pinMode(PB3, INPUT);
     
+  }else if(clearOutput == false && showTemperature == false){ // this adds a 300ms blink to LED1, when everything else is OFF
+    if(millis() - fiveSecondsLED < 5000){
+      if(millis() - msLED < 200){
+        pinMode(PB1, OUTPUT);
+        pinMode(PB2, OUTPUT);
+        digitalWrite(PB1, HIGH);
+        digitalWrite(PB2, LOW);
+      }else{
+        digitalWrite(PB1, LOW);
+        digitalWrite(PB2, LOW);
+        pinMode(PB1, INPUT);
+        pinMode(PB2, INPUT);
+      }
+    }else{
+      fiveSecondsLED = millis();
+      msLED = millis();
+    }
   }
 
   if (enterFunction2 == true) {

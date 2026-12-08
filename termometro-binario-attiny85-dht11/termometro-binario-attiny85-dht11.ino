@@ -16,9 +16,10 @@
 //#define DHTTYPE DHT21   // DHT 21 (AM2301)*/
 
 #define LM35 A2 // pin PB4, A2
-#define PB1 1
-#define PB2 2
-#define PB3 3
+#define PB0 0 // push button
+#define PB1 1 // LEDs output 1
+#define PB2 2 // LEDs output 2
+#define PB3 3 // LEDs output 3
 
 int bitsresultados[6];
 int passagem= 0;
@@ -36,6 +37,8 @@ boolean enterFunction3 = true;
 bool startup = true;
 bool startup3 = true;
 bool _primed = false;  // becomes true after the first reading seeds the buffer
+bool showTemperature = false;
+bool clearOutput = true;
 //-----------------------
 
 int digitoaentrar = 1;
@@ -92,6 +95,7 @@ class MovingAverage {
 MovingAverage avglm35(20);
 
 void setup() {
+  pinMode(PB0, INPUT_PULLUP);
   //dht.begin();
   //delay(5000); // used for DHT11 only
   //Serial.begin(9600);
@@ -102,7 +106,8 @@ void loop() {
   time1 = micros();
   time2 = micros();
   time3 = micros();
-  if (enterFunction == true) {
+  showTemperature = readPushButton();
+  if (enterFunction == true && showTemperature == true) { // only shows temperature for 5 seconds, if push button pressed
     previousTime = time1;
     passagem++;
     // Start your code below
@@ -173,6 +178,15 @@ void loop() {
 
     //-----------------------
     // End of your code
+  }else if(showTemperature == false && clearOutput == true){
+    clearOutput = false;
+    digitalWrite(PB1, LOW);
+    digitalWrite(PB2, LOW);
+    digitalWrite(PB3, LOW);
+    pinMode(PB1, INPUT);
+    pinMode(PB2, INPUT);
+    pinMode(PB3, INPUT);
+    
   }
 
   if (enterFunction2 == true) {
@@ -237,4 +251,24 @@ void loop() {
   else {
     enterFunction3 = false;
   }
+}
+bool readPushButton(){
+  static bool returnStatus = false;
+  static bool oldButtonStatus = false;
+  static unsigned long LEDsCounter = 0;
+
+  bool buttonStatus = !digitalRead(PB0);
+  if(buttonStatus == true && oldButtonStatus == false){ // if push button is pressed and was previously not pressed
+    oldButtonStatus = true;
+    LEDsCounter = millis();
+    returnStatus = true; // allow the LEDs to show temperature
+    clearOutput = true; // flag to zero LED pins and make them input during "sleep"
+  }
+  
+  if((millis() - LEDsCounter > 5000) && returnStatus == true){ // Let the LEDs show temperature for 5 seconds only
+    oldButtonStatus = false;
+    returnStatus = false; // turn OFF LEDs
+  }
+
+  return returnStatus;
 }
